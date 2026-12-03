@@ -1,3 +1,3 @@
 # This repository contains the work that I have done for various school projects. 
 
-Not all folders are complete - due to me graduating UCSB, I have lost some files that were not locally saved. This was the best that I could recover from local saves and google drives.
+Contains both my work done at UCSB and UCD, some UCSB folders are missing some files as my school saves were wiped before I had a chance to save everything after I graduated.
