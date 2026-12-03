@@ -1,0 +1,92 @@
+---
+title: "PSTAT 174 Final Project"
+author: "Tommy Yu (tyu170@ucsb.edu)"
+date: "2025-03-17"
+output: pdf_document
+abstract: 'Local temperatures in the short term typically dont vary from day to day and thus are likely to be stationary. Is a SARIMA or ARIMA model then good at forecasting the next days temperature?'
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+options(warn=-1)
+```
+
+
+# Introduction
+
+Predicting local temperatures in the short term is quite important. The daily weather forecast helps determine how many layers to wear. Knowing that it is going to be a hot day might change your mind on going out for the day. Thus, I based my project on a dataset that features hourly temperature levels. The methods that I chose to apply are spectral analysis and forecasting. Since this is hourly data, I expect to have to perform spectral analysis to check for seasonality. Additionally, since I want to be able to have a model that can tell me what the temperature is going to be like tomorrow, I applied forecasting. An important observation from the dataset is that temperatures don't like to vary day to day, as they typically stay the same values. This means we likely have stationary data, meaning we don't need a transformation but this will have to be double checked.
+
+
+# Data
+
+The dataset that I chose for this project is a simple Time Series dataset that records the temperature every hour from Oct 1 2019 to Oct 21 2019. The frequency is hourly and the units are in celsius, with non negative values. The dataset has a sample size of 498 and was originally recorded by Gaurav Rajesh Sahani. I cleaned the data by first omitting all the missing rows of data, and then proceeded to remove all of the irrelevant columns, as I am only focusing on the change in temperature over time. 
+
+The dataset can be found here [here](https://www.kaggle.com/datasets/gauravsahani/timeseries-analysis-for-whether-dataset/data)
+
+
+# Methodology
+
+The SARIMA model is an extension of the ARIMA model for handling cases with seasonality. The spectral density periodogram shows us if there is seasonality when peaks that show up at certain repeated frequencies. Forecasting is a prediction tool that uses the SARIMA model to predict the next x number of points, in this case, I wanted the next day's temperature, so h=24.
+
+```{r cache=TRUE}
+library(readr)
+suppressMessages(library(tidyverse))
+suppressMessages(library(tseries))
+suppressMessages(library(forecast))
+suppressMessages(library(astsa))
+library(zoo)
+data <- read_csv("C:/Users/tommy/Desktop/homework/174/Time-Series Analysis Dataset.csv", show_col_types = FALSE)
+
+# Cleaning data, converting DMH_HM
+data <- data[c('datetime_local','temperature')]
+data <- na.omit(data)
+data$datetime_local <- dmy_hm(data$datetime_local)
+
+# Plot the time series data
+ggplot(data, aes(x=datetime_local, y=temperature)) +
+  geom_line(color="black",linewidth=0.75) +
+  geom_point(color="blue",size=1) +
+  labs(title="Hourly Time Series Plot", x="Time", y="Temperature (Celsius)")
+
+# Plot the initial ACF/PACF
+weather <- ts(data$temperature,frequency=24)
+acf(weather)
+pacf(weather)
+
+# Stationarity test
+adf.test(weather)
+
+# Spectral Analysis
+mvspec(weather,log='y')
+sarima(weather,p=1,d=1,q=1,P=0,D=1,Q=1,S=24,details=FALSE)
+
+# Generate a SARIMA
+model <- auto.arima(weather,seasonal=TRUE,stepwise=FALSE,approximation=FALSE)
+summary(model)
+
+# Forecasting
+forecasts <- forecast(model,h=24)
+plot(forecasts,main='24 Hour Temperature Forecast')
+plot(forecasts$residuals)
+
+# Forecasting Diagnostics
+Box.test(forecasts)
+shapiro.test(forecasts$residuals)
+qqnorm(y=forecasts$residuals)
+qqline(y=forecasts$residuals)
+```
+
+## Estimation results
+```{r}
+forecasts
+```
+
+
+
+# Results
+We see that from our adf test, that our data is stationary as the p-value is less than 0.05. We can also see from just the untransformed graph that there isn't really a trend, so we can assume that we have stationality. From our ACF graph, we see that we have seasonality. From the PACF graph, we see that the lag cuts off after about 1, so we have a AR component of around 1. Looking at the periodogram, we see that there are significant peaks at regular intervals, telling us that we have seasonality and that the SARIMA model is more appropriate than the ARIMA model. The auto.arima function found that our pdq and PDQ values should be 1,1,1 and 0,1,1 with a seasonal period of 24. For the forecasting model, we see that the from the residual plot and shapiro wilk test, that the residuals of the forecast are not normal and that we may have autocorrelation when we look at the box test.
+
+  
+# Conclusion
+
+In conclusion, we found that the day to day hourly temperature is stationary and seasonal, with a seasonality period of 24 hours. This makes sense as we have hourly data for temperature, and we should expect to cycle through the temperature every 24 hours(as we are in the same season, so drastic changes in temperature day by day typically do not happen). As a result, using a SARIMA model is much more appropriate than a normal ARIMA model for modeling temperatures. The forecasting results in non normal residuals and potential autocorrelation. For future studies, I would consider looking at a time range of beyond 20 days, as then we may see an unstationary time series, as we see slow changes over time due to seasonal changes. 
